@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Image Stream Game</title>
+    <!-- เพิ่ม Google Font (Kanit) และ Confetti JS สำหรับเอฟเฟกต์ตอนจบ -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        /* ==========================================
+           CSS Stylesheet (โฉมใหม่ สวยงามขึ้น)
+           ========================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Kanit', sans-serif;
+            /* พื้นหลังอนิเมชั่น Gradient */
+            background: linear-gradient(-45deg, #0f172a, #2e1065, #1e1b4b, #082f49);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* กล่อง Glassmorphism คลุมเนื้อหาหลัก */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        /* ส่วนหัวของเกม */
+        header {
+            margin-bottom: 30px;
+            height: 80px; 
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            color: #fff;
+            /* เอฟเฟกต์เรืองแสงแบบ Neon */
+            text-shadow: 0 0 10px #0ea5e9, 0 0 20px #0ea5e9, 0 0 40px #0284c7;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .level-text {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #bae6fd;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            animation: pulseText 2s infinite;
+        }
+
+        @keyframes pulseText {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        /* พื้นที่แสดงตารางภาพ */
+        main {
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(2, auto);
+            gap: 20px;
+            justify-items: center;
+            perspective: 1000px; /* เพิ่มมิติ 3D ให้อนิเมชั่น */
+        }
+
+        /* กล่องการ์ดภาพ */
+        .card {
+            width: 100%;
+            max-width: 140px;
+            aspect-ratio: 1 / 1;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border: 2px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* อนิเมชั่นตอนรูปเด้งขึ้นมาใหม่ */
+        .pop-in {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.3) rotateX(20deg); }
+            100% { opacity: 1; transform: scale(1) rotateX(0); }
+        }
+
+        /* คลาสเมื่อถูก Highlight (ล้ำๆ เรืองแสง) */
+        .card.active {
+            border-color: #fbbf24;
+            transform: translateY(-10px) scale(1.08);
+            box-shadow: 0 0 20px #f59e0b, 0 0 40px rgba(245, 158, 11, 0.4);
+            z-index: 10;
+        }
+
+        /* ส่วนควบคุม (ปุ่มกด) */
+        .controls {
+            margin-top: 40px;
+            height: 60px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #10b981, #047857);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.4rem;
+            font-weight: 800;
+            font-family: inherit;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 25px rgba(16, 185, 129, 0.4), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+            background: linear-gradient(135deg, #34d399, #059669);
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 5px 10px rgba(16, 185, 129, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Responsive สำหรับจอมือถือ */
+        @media (max-width: 600px) {
+            .grid-container {
+                gap: 10px;
+            }
+            .card {
+                border-radius: 12px;
+            }
+            h1 {
+                font-size: 2.2rem;
+            }
+            .glass-panel {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- โครงสร้างเสียง (ดึงไฟล์จากโฟลเดอร์เดียวกัน) -->
+    <audio id="sound1" src="sound1.mp3" preload="auto"></audio>
+    <audio id="sound2" src="sound2.mp3" preload="auto"></audio>
+    <audio id="sound" src="sound.mp3" preload="auto" loop></audio> <!-- loop ตั้งแต่เริ่ม -->
+
+    <!-- กรอบ Glassmorphism คลุมเนื้อหาทั้งหมด -->
+    <div class="glass-panel">
+        <!-- ส่วนแสดงข้อมูลด่าน -->
+        <header>
+            <h1 id="gameTitle">สุ่มภาพหรรษา</h1>
+            <div id="levelDisplay" class="level-text">พร้อมแล้วกดเริ่มเกม!</div>
+        </header>
+
+        <!-- พื้นที่แสดง Grid 8 ช่อง -->
+        <main>
+            <section class="grid-container" id="gridContainer">
+                <!-- โค้ด JavaScript จะสร้างการ์ด <div class="card"> แทรกตรงนี้อัตโนมัติ 8 ช่อง -->
+            </section>
+        </main>
+
+        <!-- ส่วนปุ่มกด -->
+        <div class="controls">
+            <button id="startBtn">เริ่มเกม</button>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================
+           JavaScript Logic
+           จัดการสถานะเกม, การดึงรูป, เสียง และ Timing
+           ========================================== */
+
+        // ตัวแปร DOM Elements
+        const gridContainer = document.getElementById('gridContainer');
+        const startBtn = document.getElementById('startBtn');
+        const levelDisplay = document.getElementById('levelDisplay');
+        const gameTitle = document.getElementById('gameTitle');
+        
+        // ตัวแปร Audio
+        const sound1 = document.getElementById('sound1');
+        const sound2 = document.getElementById('sound2');
+        const soundEnd = document.getElementById('sound'); // เปลี่ยนชื่อตัวแปรให้สื่อความหมาย (จบเกม)
+
+        // ตั้งค่าเกม
+        const MAX_LEVELS = 5;
+        const CARDS_COUNT = 8;
+        const IMAGES_PER_FOLDER = 8; // อัปเดต: เปลี่ยนจำนวนภาพในแต่ละโฟลเดอร์ด่านเป็น 8 ภาพ
+        
+        // Timing Constants
+        const IMAGE_SHOW_DELAY = 2800; // ภาพค้างไว้ 2.8 วินาที
+        const TOTAL_HIGHLIGHT_TIME = 2600; // เวลารวมของไฮไลท์
+        const HIGHLIGHT_DELAY_PER_CARD = TOTAL_HIGHLIGHT_TIME / CARDS_COUNT; // 2600 / 8 = 325ms
+
+        /**
+         * ฟังก์ชัน Utility สำหรับหน่วงเวลาแบบ async/await
+         * @param {number} ms - มิลลิวินาทีที่ต้องการหน่วงเวลา
+         * @returns {Promise}
+         */
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        /**
+         * ฟังก์ชันสุ่มตัวเลขจำนวนเต็ม
+         */
+        function getRandomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        /**
+         * ฟังก์ชันสำหรับเคลียร์และสร้างตารางภาพว่างๆ 8 ช่อง
+         */
+        function initGrid() {
+            gridContainer.innerHTML = ''; // ล้างของเก่า
+            for (let i = 0; i < CARDS_COUNT; i++) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                // ใส่รูปสีทึบไว้ก่อนรอสุ่ม
+                card.innerHTML = `<div style="width: 100%; height: 100%; background: #1e293b;"></div>`;
+                gridContainer.appendChild(card);
+            }
+        }
+
+        /**
+         * ฟังก์ชันเล่นเสียงและดักจับ Error กรณีไม่มีไฟล์
+         */
+        function playAudio(audioElement) {
+            // รีเซ็ตเวลาเสียงกลับไปที่ 0 เสมอเพื่อให้เล่นซ้ำได้ทันที
+            audioElement.currentTime = 0; 
+            audioElement.play().catch(error => {
+                console.warn(`เล่นเสียงไม่ได้ (ไฟล์อาจไม่มี หรือเบราว์เซอร์บล็อก):`, error);
+            });
+        }
+
+        /**
+         * สุ่มและแสดงรูปภาพในด่านปัจจุบัน
+         * @param {number} currentLevel 
+         */
+        function randomImages(currentLevel) {
+            const cards = document.querySelectorAll('.card');
+            
+            cards.forEach((card, index) => {
+                // สุ่มเลข 1-8 เพื่อดึงรูปจากโฟลเดอร์
+                const randomImgNum = getRandomInt(1, IMAGES_PER_FOLDER);
+                const imagePath = `${currentLevel}/${randomImgNum}.png`;
+                
+                // สร้าง img tag
+                const img = document.createElement('img');
+                img.src = imagePath;
+                img.alt = `ภาพช่องที่ ${index + 1}`;
+                
+                // เพิ่มคลาสแอนิเมชันให้รูปเด้งขึ้นมา
+                img.className = 'pop-in';
+                
+                // ระบบ Fallback: ถ้าหาไฟล์ไม่เจอ ให้ใช้ Placeholder (มีประโยชน์ตอนคุณกำลังพัฒนา)
+                img.onerror = function() {
+                    this.onerror = null; // ป้องกัน infinite loop
+                    this.src = `https://placehold.co/130x130/334155/cbd5e1?text=L${currentLevel}-${randomImgNum}`;
+                };
+
+                // ใส่รูปแทนที่กล่องว่าง
+                card.innerHTML = '';
+                card.appendChild(img);
+            });
+        }
+
+        /**
+         * ฟังก์ชันวิ่ง Highlight ทีละช่อง
+         */
+        async function highlightSequence() {
+            const cards = document.querySelectorAll('.card');
+            
+            // เล่นเสียง sound2.mp3 เมื่อเริ่มไฮไลท์
+            playAudio(sound2);
+
+            // วนลูปไฮไลท์ทีละช่อง
+            for (let i = 0; i < cards.length; i++) {
+                // ใส่คลาส active
+                cards[i].classList.add('active');
+                
+                // หน่วงเวลาตามที่คำนวณ (325ms)
+                await sleep(HIGHLIGHT_DELAY_PER_CARD);
+                
+                // ลบคลาส active เมื่อหมดเวลาของช่องนั้น
+                cards[i].classList.remove('active');
+            }
+        }
+
+        /**
+         * ฟังก์ชันหลักในการรัน Flow ของเกม (Master Game Loop)
+         */
+        async function runGame() {
+            // 1. ซ่อนปุ่ม และหยุดเสียงจบเกม(ถ้ามี)
+            startBtn.classList.add('hidden');
+            soundEnd.pause();
+            soundEnd.currentTime = 0;
+            gameTitle.innerText = "กำลังเล่น...";
+
+            // 2. วนลูปด่าน 1 ถึง 5
+            for (let level = 1; level <= MAX_LEVELS; level++) {
+                // อัปเดต UI ข้อความด่าน
+                levelDisplay.innerText = `ด่าน ${level} / ${MAX_LEVELS}`;
+                
+                // เตรียม Grid
+                initGrid();
+                
+                // แสดงภาพทันที
+                randomImages(level);
+                
+                // เล่นเสียงเมื่อภาพปรากฏ
+                playAudio(sound1);
+                
+                // ภาพค้างอยู่ 2800 ms
+                await sleep(IMAGE_SHOW_DELAY);
+                
+                // เข้าสู่โหมด Highlight รวม 2600 ms
+                await highlightSequence();
+                
+                // หน่วงเวลาเล็กน้อย (200ms) ก่อนข้ามด่าน เพื่อความนุ่มนวล
+                await sleep(200);
+            }
+
+            // 3. จบเกม (เมื่อผ่านครบ 5 ด่าน)
+            levelDisplay.innerText = "จบเกม";
+            gameTitle.innerText = "ยินดีด้วย!";
+            
+            // เรียกใช้ Confetti Effect พลุกระดาษเฉลิมฉลอง
+            fireConfetti();
+            
+            // เล่นเสียง sound.mp3 แบบวนซ้ำไปเรื่อยๆ
+            playAudio(soundEnd);
+            
+            // แสดงปุ่มเริ่มเกมใหม่
+            startBtn.classList.remove('hidden');
+            startBtn.innerText = "เล่นอีกครั้ง";
+        }
+
+        /**
+         * ฟังก์ชันยิงพลุกระดาษ (Confetti) ตอนจบเกม
+         */
+        function fireConfetti() {
+            if (typeof confetti === 'function') {
+                var duration = 3000;
+                var end = Date.now() + duration;
+
+                (function frame() {
+                    confetti({
+                        particleCount: 5,
+                        angle: 60,
+                        spread: 55,
+                        origin: { x: 0 },
+                        colors: ['#38bdf8', '#fbbf24', '#10b981']
+                    });
+                    confetti({
+                        particleCount: 5,
+                        angle: 120,
+                        spread: 55,
+                        origin: { x: 1 },
+                        colors: ['#38bdf8', '#fbbf24', '#10b981']
+                    });
+
+                    if (Date.now() < end) {
+                        requestAnimationFrame(frame);
+                    }
+                }());
+            }
+        }
+
+        // ==========================================
+        // การเริ่มต้นการทำงาน
+        // ==========================================
+        
+        // สร้าง Grid ว่างๆ ไว้รอตั้งแต่เปิดเว็บ
+        initGrid();
+        
+        // ผูกฟังก์ชัน runGame เข้ากับการคลิกปุ่มเริ่มเกม
+        startBtn.addEventListener('click', runGame);
+
+    </script>
+</body>
+</html>
